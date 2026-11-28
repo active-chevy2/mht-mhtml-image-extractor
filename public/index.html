@@ -3,24 +3,232 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="A clean, self-hosted static website served by Nginx." />
+  <meta name="description" content="Extract, preview, rename, and batch-download images as a ZIP archive from MHT and MHTML web archive files — 100% locally in your browser." />
   <meta name="theme-color" content="#f5f7fb" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)" />
-  <title>My Site</title>
+  <title>MHT &amp; MHTML Image Extractor</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="stylesheet" href="/styles.css" />
+  <script src="/app.js" defer></script>
 </head>
 <body>
-  <div class="page">
-    <main class="card">
-      <p class="badge">Online</p>
-      <h1>My Site</h1>
-      <p class="lead">Your static HTML site is running cleanly on Nginx.</p>
-    </main>
-    <footer class="footer">
-      <p>&copy; <span id="year">2026</span> My Site</p>
-    </footer>
+
+  <!-- Top Navigation & Privacy Header -->
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>MHT Image Extractor</h1>
+          <p class="brand-subtitle">Unpack &amp; ZIP images from .mht / .mhtml archives</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="privacy-badge" title="All MIME parsing, decoding, and ZIP packaging happen entirely in your browser's memory.">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+          <span>100% Local &amp; Private</span>
+        </div>
+
+        <button
+          id="themeToggleBtn"
+          type="button"
+          class="icon-btn"
+          aria-label="Toggle colour theme"
+          title="Toggle light or dark theme"
+        >
+          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="container main-workspace">
+
+    <!-- Upload & Dropzone Section -->
+    <section aria-label="Upload MHT or MHTML files">
+      <div
+        id="dropZone"
+        class="dropzone"
+        role="button"
+        tabindex="0"
+        aria-label="Drop .mht or .mhtml files here or click to browse"
+      >
+        <input
+          id="fileInput"
+          type="file"
+          accept=".mht,.mhtml,message/rfc822,multipart/related"
+          multiple
+          class="hidden"
+        />
+
+        <div class="dropzone-content">
+          <div class="dropzone-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+            </svg>
+          </div>
+
+          <h2>
+            Drop your <span class="text-accent">.mht</span> or <span class="text-accent">.mhtml</span> files here
+          </h2>
+          <p class="dropzone-desc">
+            Supports single or batch web archives. Extracts MIME image parts (<code>base64</code>, <code>quoted-printable</code>, <code>8bit/binary</code>) and inline <code>data:image/*</code> URIs.
+          </p>
+
+          <div class="dropzone-actions">
+            <span class="btn btn-primary">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+              Choose Files
+            </span>
+
+            <button id="loadSampleBtn" type="button" class="btn btn-secondary">
+              <svg class="text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+              </svg>
+              Try Sample MHT
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Status & Feedback Banner -->
+    <div id="statusBanner" class="status-banner hidden" role="status" aria-live="polite">
+      <div class="status-body">
+        <div id="statusIcon" class="status-icon" aria-hidden="true"></div>
+        <div class="status-text">
+          <p id="statusTitle" class="status-title"></p>
+          <p id="statusDetail" class="status-detail"></p>
+        </div>
+      </div>
+      <button id="dismissStatusBtn" type="button" class="status-dismiss" aria-label="Dismiss notification">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- Loaded Archive Chips -->
+    <div id="loadedFilesBar" class="archives-bar hidden">
+      <div class="archives-list">
+        <span class="archives-label">Archives:</span>
+        <div id="loadedFileChips" class="archive-chips"></div>
+      </div>
+      <button id="clearAllBtn" type="button" class="btn btn-danger-outline">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+        </svg>
+        Clear All
+      </button>
+    </div>
+
+    <!-- Filter Controls & Bulk Action Toolbar -->
+    <section id="controlsSection" class="controls-panel hidden" aria-label="Filter and export controls">
+      <div class="controls-top">
+        <div class="filter-toggles">
+          <label class="checkbox-label">
+            <input id="includeInlineCheckbox" type="checkbox" checked />
+            <span>Include inline HTML <code>data:</code> URIs</span>
+            <span id="inlineCountBadge" class="count-pill">0</span>
+          </label>
+
+          <label class="checkbox-label">
+            <input id="skipTinyCheckbox" type="checkbox" checked />
+            <span>Skip tiny tracking pixels (&lt; 1 KB)</span>
+            <span id="tinyCountBadge" class="count-pill">0</span>
+          </label>
+        </div>
+
+        <div id="formatFilterPills" class="format-pills" role="group" aria-label="Filter by image format"></div>
+      </div>
+
+      <hr class="divider" />
+
+      <div class="controls-bottom">
+        <div class="selection-actions">
+          <button id="selectAllBtn" type="button" class="btn btn-secondary btn-sm">Select All</button>
+          <button id="deselectAllBtn" type="button" class="btn btn-secondary btn-sm">Deselect All</button>
+          <span id="selectionSummary" class="selection-summary">0 of 0 images selected</span>
+        </div>
+
+        <button id="downloadZipBtn" type="button" class="btn btn-primary" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span id="downloadZipBtnText">Download ZIP (0)</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Extracted Image Preview Gallery -->
+    <section id="gallerySection" class="hidden" aria-label="Extracted images gallery">
+      <div id="galleryGrid" class="gallery-grid"></div>
+
+      <div id="emptyFilterState" class="empty-state hidden">
+        <p class="empty-title">No images match the current filters</p>
+        <p class="empty-desc">
+          Try unchecking "Skip tiny tracking pixels", enabling inline HTML data URIs, or selecting "All" formats.
+        </p>
+        <button id="resetFiltersBtn" type="button" class="btn btn-soft">Reset Filters</button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Full-Resolution Lightbox Modal -->
+  <div
+    id="lightboxModal"
+    class="lightbox-backdrop hidden"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="lightboxTitle"
+  >
+    <div class="lightbox-dialog">
+      <div class="lightbox-header">
+        <div class="lightbox-heading">
+          <h3 id="lightboxTitle">image.png</h3>
+          <p id="lightboxMeta"></p>
+        </div>
+        <div class="lightbox-actions">
+          <button id="lightboxDownloadBtn" type="button" class="btn btn-primary btn-sm">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            Download
+          </button>
+          <button id="closeLightboxBtn" type="button" class="icon-btn" aria-label="Close preview">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="lightbox-viewport checkerboard">
+        <img id="lightboxImage" src="" alt="Full resolution preview" />
+      </div>
+    </div>
   </div>
-  <script src="/app.js" defer></script>
+
+  <!-- Minimalist Footer -->
+  <footer class="footer">
+    <p>Client-Side MHT &amp; MHTML Image Extractor &bull; Zero server uploads &bull; Built-in PKZIP &amp; CRC-32 archiver</p>
+  </footer>
+
 </body>
 </html>
