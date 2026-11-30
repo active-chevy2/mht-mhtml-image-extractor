@@ -103,42 +103,30 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   // -------------------------------------------------------------------------
-  // Theme Management (Hybrid Auto / Manual Light & Dark)
+  // Theme Management (Auto / Light / Dark)
   // -------------------------------------------------------------------------
   function applySavedTheme() {
-    try {
-      const savedTheme = localStorage.getItem('mht-extractor-theme');
-      if (savedTheme === 'dark') {
-        document.documentElement.classList.add('dark');
-        document.documentElement.classList.remove('light');
-      } else if (savedTheme === 'light') {
-        document.documentElement.classList.add('light');
-        document.documentElement.classList.remove('dark');
-      }
-    } catch (_) {
-      // Ignore storage restrictions
-    }
+    const root = document.documentElement;
+    let savedTheme = 'auto';
+    try { savedTheme = localStorage.getItem('kalvin_theme') || 'auto'; } catch (_) {}
+    if (!['auto', 'light', 'dark'].includes(savedTheme)) savedTheme = 'auto';
+    root.dataset.theme = savedTheme;
+    root.classList.toggle('dark', savedTheme === 'dark');
+    root.classList.toggle('light', savedTheme === 'light');
+    return savedTheme;
   }
 
-  applySavedTheme();
+  let activeTheme = applySavedTheme();
 
   els.themeToggleBtn.addEventListener('click', () => {
+    const order = ['auto', 'light', 'dark'];
+    activeTheme = order[(order.indexOf(activeTheme) + 1) % order.length];
     const root = document.documentElement;
-    const isCurrentlyDark =
-      root.classList.contains('dark') ||
-      (!root.classList.contains('light') &&
-        window.matchMedia &&
-        window.matchMedia('(prefers-color-scheme: dark)').matches);
-
-    const nextDark = !isCurrentlyDark;
-    root.classList.toggle('dark', nextDark);
-    root.classList.toggle('light', !nextDark);
-
-    try {
-      localStorage.setItem('mht-extractor-theme', nextDark ? 'dark' : 'light');
-    } catch (_) {
-      // Ignore storage restrictions
-    }
+    root.dataset.theme = activeTheme;
+    root.classList.toggle('dark', activeTheme === 'dark');
+    root.classList.toggle('light', activeTheme === 'light');
+    els.themeToggleBtn.title = `Colour theme: ${activeTheme}. Activate to change`;
+    try { localStorage.setItem('kalvin_theme', activeTheme); } catch (_) {}
   });
 
   // -------------------------------------------------------------------------
